@@ -9,7 +9,7 @@ class Settings(BaseSettings):
 
     app_env: str = "local"
     app_name: str = "Pulse Core"
-    api_v1_prefix: str = "/v1"
+    api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+asyncpg://pulse_api:change-me@localhost:5432/pulse"
     firebase_project_id: str = ""
     firebase_credentials_path: str = ""
