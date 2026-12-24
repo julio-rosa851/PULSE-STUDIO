@@ -148,7 +148,7 @@ RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, core
-AS $
+AS $$
 DECLARE
  v_user_id uuid;
 BEGIN
@@ -173,7 +173,7 @@ BEGIN
  END IF;
  RETURN v_user_id;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION core.create_organization(p_name text,p_slug text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,core AS $$
