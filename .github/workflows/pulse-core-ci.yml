@@ -72,5 +72,13 @@ jobs:
 
           asyncio.run(main())
           PY
+      - name: Run PostgreSQL tenant isolation smoke test
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: pulse_ci
+          PGPASSWORD: pulse_ci_password
+          PGDATABASE: pulse_ci
+        run: python tests/postgres_security_smoke.py
       - name: Run unit tests
         run: python -m pytest -q
