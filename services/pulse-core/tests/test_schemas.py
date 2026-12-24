@@ -9,7 +9,11 @@ def test_organization_slug_must_be_normalized():
         OrganizationCreate(name="Pulse Studio", slug="Pulse Studio")
 
 
-def test_organization_name_is_trimmed_by_route_not_schema():
+def test_organization_name_is_trimmed_and_validated():
     payload = OrganizationCreate(name="  Pulse Studio  ", slug="pulse-studio")
-    assert payload.slug == "pulse-studio"
-    assert payload.name == "  Pulse Studio  "
+    assert payload.name == "Pulse Studio"
+
+
+def test_organization_name_rejects_only_whitespace():
+    with pytest.raises(ValidationError):
+        OrganizationCreate(name="   ", slug="pulse-studio")
