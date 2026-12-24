@@ -51,3 +51,23 @@ As funções SECURITY DEFINER usam search_path fixo e devem ser revisadas antes 
 
 ## Limitações desta entrega
 Esta é a fundação de banco, não um servidor HTTP pronto. Validação Firebase, mapeamento de identidade, endpoints, grants de execução e testes reais ainda precisam ser implementados e executados. Validar o SQL no PostgreSQL gerenciado escolhido antes de produção.
+
+
+## Grants de runtime (aplicar após criar a role no ambiente)
+
+Substitua `pulse_api` pelo nome real da role de backend. Não conceda privilégios a PUBLIC.
+
+```sql
+GRANT USAGE ON SCHEMA core TO pulse_api;
+GRANT SELECT ON core.users, core.organizations, core.memberships,
+  core.roles, core.permissions, core.role_permissions,
+  core.membership_roles, core.product_installations,
+  core.sharing_grants, core.audit_logs TO pulse_api;
+GRANT INSERT, UPDATE ON core.users TO pulse_api;
+GRANT EXECUTE ON FUNCTION core.current_user_id() TO pulse_api;
+GRANT EXECUTE ON FUNCTION core.current_tenant_id() TO pulse_api;
+GRANT EXECUTE ON FUNCTION core.has_org_permission(uuid, text) TO pulse_api;
+GRANT EXECUTE ON FUNCTION core.create_organization(text, text) TO pulse_api;
+```
+
+Ajustar INSERT/UPDATE por endpoint e política antes de produção; não conceder DELETE genérico. As funções SECURITY DEFINER devem pertencer a uma role proprietária controlada, não login de aplicação. Revisar ownership, search_path e EXECUTE efetivo com `\dp` e `\df+` no PostgreSQL.
