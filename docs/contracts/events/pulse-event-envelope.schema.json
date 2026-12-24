@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.pulse.studio/events/pulse-event-envelope.schema.json",
+  "title": "Pulse Event Envelope",
+  "description": "CloudEvents 1.0 envelope with Pulse tenant and tracing extensions.",
+  "type": "object",
+  "required": ["specversion","id","source","type","time","datacontenttype","dataschema","tenantid","correlationid","producer","schemaVersion","data"],
+  "properties": {
+    "specversion": {"const":"1.0"},
+    "id": {"type":"string","format":"uuid"},
+    "source": {"type":"string","minLength":1},
+    "type": {"type":"string","pattern":"^com\\.pulse\\.[a-z0-9-]+\\.[a-z0-9_.-]+\\.v[1-9][0-9]*$"},
+    "subject": {"type":"string"},
+    "time": {"type":"string","format":"date-time"},
+    "datacontenttype": {"const":"application/json"},
+    "dataschema": {"type":"string","format":"uri"},
+    "tenantid": {"type":"string","format":"uuid"},
+    "correlationid": {"type":"string","minLength":1},
+    "causationid": {"type":"string"},
+    "producer": {"type":"string","minLength":1},
+    "schemaVersion": {"type":"integer","minimum":1},
+    "data": {"type":"object"}
+  },
+  "additionalProperties": false
+}
