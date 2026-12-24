@@ -169,13 +169,10 @@ BEGIN
  FOREACH t IN ARRAY ARRAY['memberships','roles','role_permissions','membership_roles','product_installations','sharing_grants','audit_logs']
  LOOP
   EXECUTE format('ALTER TABLE core.%I ENABLE ROW LEVEL SECURITY',t);
-  EXECUTE format('ALTER TABLE core.%I FORCE ROW LEVEL SECURITY',t);
  END LOOP;
 END $$;
 ALTER TABLE core.organizations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE core.organizations FORCE ROW LEVEL SECURITY;
 ALTER TABLE core.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE core.users FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY users_read_self ON core.users FOR SELECT USING(id=core.current_user_id());
 CREATE POLICY users_update_self ON core.users FOR UPDATE USING(id=core.current_user_id()) WITH CHECK(id=core.current_user_id());
