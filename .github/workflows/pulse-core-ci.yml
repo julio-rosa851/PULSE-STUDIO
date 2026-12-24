@@ -16,8 +16,22 @@ permissions:
   contents: read
 
 jobs:
-  unit-tests:
+  unit-and-migration-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pulse_ci
+          POSTGRES_PASSWORD: pulse_ci_password
+          POSTGRES_DB: pulse_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pulse_ci -d pulse_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: services/pulse-core
@@ -32,5 +46,31 @@ jobs:
           cache-dependency-path: services/pulse-core/pyproject.toml
       - name: Install package
         run: python -m pip install -e ".[dev]"
+      - name: Apply PostgreSQL migration
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: pulse_ci
+          PGPASSWORD: pulse_ci_password
+          PGDATABASE: pulse_ci
+        run: |
+          python - <<'PY'
+          import asyncio
+          from pathlib import Path
+          import asyncpg
+
+          async def main():
+              connection = await asyncpg.connect(
+                  host="127.0.0.1", port=5432, user="pulse_ci",
+                  password="pulse_ci_password", database="pulse_ci"
+              )
+              try:
+                  sql = Path("database/migrations/0001_core_identity_and_access.sql").read_text()
+                  await connection.execute(sql)
+              finally:
+                  await connection.close()
+
+          asyncio.run(main())
+          PY
       - name: Run unit tests
         run: python -m pytest -q
