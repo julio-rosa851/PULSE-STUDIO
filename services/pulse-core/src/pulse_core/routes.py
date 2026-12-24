@@ -72,4 +72,11 @@ async def create_organization(payload: OrganizationCreate, user_id: CurrentUser,
             row = result.mappings().one()
             return OrganizationRead(**row)
     except IntegrityError as exc:
-        raise HTTPException(status_code=409, detail="Organization slug already exists") from exc
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        if sqlstate == "23505":
+            raise HTTPException(status_code=409, detail="Organization slug already exists") from exc
+        if sqlstate == "23514":
+            raise HTTPException(
+                status_code=422, detail="Organization data violates a validation rule"
+            ) from exc
+        raise
