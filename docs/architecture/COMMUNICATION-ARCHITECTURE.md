@@ -52,12 +52,14 @@ Sem grant ativo: negar. Grant pertence à organização, mas usuário/serviço t
 
 ## Multi-tenancy
 Modelo inicial: PostgreSQL compartilhado, com schema por domínio ou tabelas com tenant_id. Separar bancos quando risco, escala ou exigência justificar.
-Todas as tabelas de organização têm tenant_id obrigatório. Ativar RLS e FORCE ROW LEVEL SECURITY. O backend define tenant context dentro da transação; usar SET LOCAL para evitar vazamento em pool. Conta da aplicação não pode ser superuser nem BYPASSRLS. Ausência de contexto deve negar acesso. Foreign keys compostas devem incluir tenant quando aplicável. Caches, arquivos, filas, exports e backups também respeitam tenant. Testes negativos de acesso cruzado são obrigatórios.
+Todas as tabelas de organização têm tenant_id obrigatório. Ativar RLS em todas as tabelas multi-tenant. A role de runtime não pode ser owner, superuser nem BYPASSRLS. FORCE ROW LEVEL SECURITY só deve ser usado quando funções SECURITY DEFINER utilizarem uma role dedicada com BYPASSRLS controlado e EXECUTE restrito; a migração inicial evita FORCE para manter helpers seguros sem essa role privilegiada. O backend define tenant context dentro da transação; usar SET LOCAL para evitar vazamento em pool. Conta da aplicação não pode ser superuser nem BYPASSRLS. Ausência de contexto deve negar acesso. Foreign keys compostas devem incluir tenant quando aplicável. Caches, arquivos, filas, exports e backups também respeitam tenant. Testes negativos de acesso cruzado são obrigatórios.
 Exemplo conceitual:
 ALTER TABLE food_orders ENABLE ROW LEVEL SECURITY;
-ALTER TABLE food_orders FORCE ROW LEVEL SECURITY;
+-- Não ativar FORCE nesta primeira implementação: o runtime não é owner,
+-- e funções SECURITY DEFINER com ownership controlado precisam consultar
+-- tabelas auxiliares sem recursão de RLS.
 CREATE POLICY food_orders_tenant ON food_orders USING (tenant_id = current_setting('app.tenant_id', true)::uuid) WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid);
-Executar SET LOCAL app.tenant_id somente pelo backend, na mesma transação.
+Executar SET LOCAL app.tenant_id somente pelo backend, na mesma transação. A role proprietária das tabelas/funções deve ser separada da role de runtime.
 
 ## Eventos e confiabilidade
 Usar envelope compatível com CloudEvents 1.0, acrescido de tenantid, correlationid, causationid, producer e schemaVersion. Tipo exemplo: com.pulse.food.product.cost_changed.v1.
