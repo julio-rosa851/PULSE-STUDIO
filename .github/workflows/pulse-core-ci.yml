@@ -1,0 +1,36 @@
+name: Pulse Core CI
+
+on:
+  pull_request:
+    paths:
+      - "services/pulse-core/**"
+      - ".github/workflows/pulse-core-ci.yml"
+  push:
+    branches:
+      - chore/centralize-pulse-studio
+    paths:
+      - "services/pulse-core/**"
+      - ".github/workflows/pulse-core-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/pulse-core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/pulse-core/pyproject.toml
+      - name: Install package
+        run: python -m pip install -e ".[dev]"
+      - name: Run unit tests
+        run: python -m pytest -q
