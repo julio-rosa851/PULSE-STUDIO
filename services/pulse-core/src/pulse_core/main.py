@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -35,7 +35,22 @@ async def liveness():
 @app.get("/health/ready", tags=["health"])
 async def readiness():
     async with engine.connect() as connection:
-        await connection.execute(text("SELECT 1"))
+        result = await connection.execute(
+            text("""
+                SELECT
+                    to_regclass('core.users') IS NOT NULL
+                    AND to_regclass('core.organizations') IS NOT NULL
+                    AND to_regclass('core.memberships') IS NOT NULL
+                    AND to_regclass('core.roles') IS NOT NULL
+                    AND to_regclass('core.audit_logs') IS NOT NULL
+            """)
+        )
+        schema_ready = result.scalar_one()
+    if not schema_ready:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Pulse Core database migration is not applied",
+        )
     return {"status": "ready"}
 
 
