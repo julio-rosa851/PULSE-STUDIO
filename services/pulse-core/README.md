@@ -1,73 +1,37 @@
 # Pulse Core
 
-Primeiro domínio compartilhado da plataforma Pulse.
+Primeiro domínio compartilhado da plataforma Pulse. Esta etapa implementa a API HTTP inicial de identidade e organizações.
 
-## Escopo
-- Identidade local vinculada a provedor externo (Firebase Auth inicialmente).
-- Organizações, memberships, RBAC por organização.
-- Product installations, sharing grants e audit logs.
-- PostgreSQL Row Level Security e bootstrap transacional de organização.
+## Endpoints implementados
+- `GET /health/live`: processo ativo.
+- `GET /health/ready`: conectividade básica com PostgreSQL.
+- `GET /v1/me`: perfil da identidade autenticada.
+- `GET /v1/organizations`: organizações com membership ativo.
+- `POST /v1/organizations`: cria organização, papéis padrão, membership owner e auditoria pela função transacional do banco.
 
-## Migração
-Arquivo: database/migrations/0001_core_identity_and_access.sql
+Todas as rotas `/v1` exigem Firebase ID token no header `Authorization: Bearer <token>`.
 
-Requisitos:
-- PostgreSQL 15+ recomendado.
-- Executar migrações com usuário de migração controlado.
-- Criar usuário de runtime separado, sem SUPERUSER, sem BYPASSRLS e sem ownership das tabelas.
-- Conceder somente privilégios necessários ao schema e às funções aprovadas.
-- Não conectar clientes web/mobile diretamente ao PostgreSQL.
-- Nunca usar credenciais de migração na aplicação.
+## Configuração local
+1. Python 3.11+ e PostgreSQL 15+.
+2. Instale as dependências: `pip install -e ".[dev]"`.
+3. Copie `.env.example` para `.env` e ajuste `DATABASE_URL` e `FIREBASE_PROJECT_ID`.
+4. Configure Application Default Credentials do Google ou informe `FIREBASE_CREDENTIALS_PATH` apontando para arquivo local fora do repositório.
+5. Execute a migração SQL com uma role de migração controlada.
+6. Inicie: `uvicorn pulse_core.main:app --app-dir src --reload`.
+7. A documentação OpenAPI ficará em `/docs` no ambiente local.
 
-## Contexto por requisição
-Após validar Firebase ID token, o backend resolve pulse_user_id e membership ativo. Dentro de uma transação, define:
-- SET LOCAL app.user_id = '<pulse-user-uuid>';
-- SET LOCAL app.tenant_id = '<organization-uuid>';
+Não versione `.env`, JSON de service account, tokens, chaves ou URLs com credenciais.
 
-Os valores são definidos exclusivamente pelo backend autenticado, nunca copiados de headers/body do cliente. A conexão permanece na mesma transação até o fim da operação. O runtime não pode ter acesso SQL direto por usuários finais.
+## Segurança e tenancy
+- Firebase Admin valida assinatura, issuer/audience, expiração e revogação do token.
+- O UID/subject vem exclusivamente do token validado; nunca de body, query ou header customizado.
+- `core.resolve_external_user` só é chamada depois da validação Firebase.
+- O contexto `app.user_id` / `app.tenant_id` usa `set_config(..., true)`, dentro da transação.
+- O cliente não escolhe tenant nesta primeira API. A listagem deriva organizações do membership autenticado; criação deriva o owner do usuário autenticado.
+- A role de runtime deve ser diferente da role proprietária, sem SUPERUSER, BYPASSRLS ou ownership de tabelas.
+- Use HTTPS fora do ambiente local e restrinja CORS aos domínios reais.
 
-## Bootstrap
-1. Validar Firebase token no backend.
-2. Após validar o token, chamar core.resolve_external_user('firebase', sub, email, name) para obter pulse_user_id.
-3. Iniciar transação e definir app.user_id.
-4. Chamar SELECT core.create_organization(name, slug), se a organização ainda não existir.
-5. Confirmar transação.
+## Limitações e validação pendente
+Esta entrega não implementa convites, troca/seleção explícita de organização, gestão de papéis, grants de compartilhamento ou endpoints administrativos. O readiness verifica apenas conectividade SQL, não a presença/versão das migrações nem a saúde do Firebase.
 
-A função cria organização, roles padrão, membership owner e audit record atomicamente. O usuário deve existir e estar ativo antes do bootstrap.
-
-## Papéis
-- owner: todas as permissões do catálogo.
-- admin: todas, exceto organization.manage.
-- member: organization.read.
-
-O backend verifica permission_key; não confiar em nomes de papel no frontend.
-
-## Sharing grants
-A concessão é por organização, produto de origem, consumidor, recurso, escopos, finalidade e validade. Sem grant ativo, negar. O serviço de autorização deve verificar também status, janela de validade, escopo e campos permitidos/negados.
-
-## RLS e SECURITY DEFINER
-As tabelas têm RLS habilitado. Não usamos FORCE ROW LEVEL SECURITY nesta primeira migração porque as funções SECURITY DEFINER de autorização/bootstrap precisam operar com ownership controlado para evitar recursão das policies. Portanto, é obrigatório que o runtime role não seja dono das tabelas, não seja superuser e não tenha BYPASSRLS. Somente a role proprietária controlada das funções/tabelas pode executar operações privilegiadas. Revogar EXECUTE de PUBLIC e conceder apenas à role do backend.
-As funções SECURITY DEFINER usam search_path fixo e devem ser revisadas antes de produção. O backend define GUCs app.user_id e app.tenant_id por transação; esses GUCs são contexto confiável apenas porque credenciais SQL não são expostas a clientes.
-
-## Limitações desta entrega
-Esta é a fundação de banco, não um servidor HTTP pronto. Validação Firebase, mapeamento de identidade, endpoints, grants de execução e testes reais ainda precisam ser implementados e executados. Validar o SQL no PostgreSQL gerenciado escolhido antes de produção.
-
-
-## Grants de runtime (aplicar após criar a role no ambiente)
-
-Substitua `pulse_api` pelo nome real da role de backend. Não conceda privilégios a PUBLIC.
-
-```sql
-GRANT USAGE ON SCHEMA core TO pulse_api;
-GRANT SELECT ON core.users, core.organizations, core.memberships,
-  core.roles, core.permissions, core.role_permissions,
-  core.membership_roles, core.product_installations,
-  core.sharing_grants, core.audit_logs TO pulse_api;
-GRANT EXECUTE ON FUNCTION core.resolve_external_user(text, text, text, text) TO pulse_api;
-GRANT EXECUTE ON FUNCTION core.current_user_id() TO pulse_api;
-GRANT EXECUTE ON FUNCTION core.current_tenant_id() TO pulse_api;
-GRANT EXECUTE ON FUNCTION core.has_org_permission(uuid, text) TO pulse_api;
-GRANT EXECUTE ON FUNCTION core.create_organization(text, text) TO pulse_api;
-```
-
-Ajustar INSERT/UPDATE por endpoint e política antes de produção; não conceder DELETE genérico. As funções SECURITY DEFINER devem pertencer a uma role proprietária controlada, não login de aplicação. Revisar ownership, search_path e EXECUTE efetivo com `\dp` e `\df+` no PostgreSQL.
+Os arquivos e testes unitários iniciais foram adicionados ao repositório, mas ainda precisam ser executados em ambiente Python. A API não foi validada contra PostgreSQL/Supabase ou projeto Firebase reais. Antes de produção, aplicar a migração corrigida, configurar grants mínimos para a role de runtime e executar os testes negativos de isolamento multi-tenant.
