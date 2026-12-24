@@ -5,9 +5,9 @@ Primeiro domínio compartilhado da plataforma Pulse. Esta etapa implementa a API
 ## Endpoints implementados
 - `GET /health/live`: processo ativo.
 - `GET /health/ready`: conectividade básica com PostgreSQL.
-- `GET /v1/me`: perfil da identidade autenticada.
-- `GET /v1/organizations`: organizações com membership ativo.
-- `POST /v1/organizations`: cria organização, papéis padrão, membership owner e auditoria pela função transacional do banco.
+- `GET /api/v1/me`: perfil da identidade autenticada.
+- `GET /api/v1/organizations`: organizações com membership ativo.
+- `POST /api/v1/organizations`: cria organização, papéis padrão, membership owner e auditoria pela função transacional do banco.
 
 Todas as rotas `/v1` exigem Firebase ID token no header `Authorization: Bearer <token>`.
 
