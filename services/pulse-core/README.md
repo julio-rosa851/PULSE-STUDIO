@@ -28,9 +28,9 @@ Os valores são definidos exclusivamente pelo backend autenticado, nunca copiado
 
 ## Bootstrap
 1. Validar Firebase token no backend.
-2. Resolver/criar core.users por auth_provider + external_subject.
+2. Após validar o token, chamar core.resolve_external_user('firebase', sub, email, name) para obter pulse_user_id.
 3. Iniciar transação e definir app.user_id.
-4. Chamar SELECT core.create_organization(name, slug).
+4. Chamar SELECT core.create_organization(name, slug), se a organização ainda não existir.
 5. Confirmar transação.
 
 A função cria organização, roles padrão, membership owner e audit record atomicamente. O usuário deve existir e estar ativo antes do bootstrap.
@@ -63,7 +63,7 @@ GRANT SELECT ON core.users, core.organizations, core.memberships,
   core.roles, core.permissions, core.role_permissions,
   core.membership_roles, core.product_installations,
   core.sharing_grants, core.audit_logs TO pulse_api;
-GRANT INSERT, UPDATE ON core.users TO pulse_api;
+GRANT EXECUTE ON FUNCTION core.resolve_external_user(text, text, text, text) TO pulse_api;
 GRANT EXECUTE ON FUNCTION core.current_user_id() TO pulse_api;
 GRANT EXECUTE ON FUNCTION core.current_tenant_id() TO pulse_api;
 GRANT EXECUTE ON FUNCTION core.has_org_permission(uuid, text) TO pulse_api;
