@@ -136,6 +136,45 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,
  )
 $$;
 
+-- Resolve the local user only after the backend has validated the external identity token.
+-- The external subject is never accepted directly from an untrusted client.
+CREATE OR REPLACE FUNCTION core.resolve_external_user(
+ p_auth_provider text,
+ p_external_subject text,
+ p_email text DEFAULT NULL,
+ p_display_name text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, core
+AS $
+DECLARE
+ v_user_id uuid;
+BEGIN
+ IF p_auth_provider <> 'firebase'
+    OR p_external_subject IS NULL
+    OR length(trim(p_external_subject)) = 0 THEN
+  RAISE EXCEPTION 'valid external identity required' USING ERRCODE='28000';
+ END IF;
+
+ INSERT INTO core.users(auth_provider, external_subject, email, display_name)
+ VALUES(p_auth_provider, p_external_subject, p_email, p_display_name)
+ ON CONFLICT(auth_provider, external_subject)
+ DO UPDATE SET
+  email = EXCLUDED.email,
+  display_name = EXCLUDED.display_name,
+  updated_at = now()
+ WHERE core.users.status = 'active'
+ RETURNING id INTO v_user_id;
+
+ IF v_user_id IS NULL THEN
+  RAISE EXCEPTION 'user is suspended or unavailable' USING ERRCODE='28000';
+ END IF;
+ RETURN v_user_id;
+END;
+$;
+
 CREATE OR REPLACE FUNCTION core.create_organization(p_name text,p_slug text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,core AS $$
 DECLARE
@@ -175,7 +214,6 @@ ALTER TABLE core.organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.users ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY users_read_self ON core.users FOR SELECT USING(id=core.current_user_id());
-CREATE POLICY users_update_self ON core.users FOR UPDATE USING(id=core.current_user_id()) WITH CHECK(id=core.current_user_id());
 CREATE POLICY organizations_read_member ON core.organizations FOR SELECT USING(
  EXISTS(SELECT 1 FROM core.memberships m WHERE m.tenant_id=organizations.id AND m.user_id=core.current_user_id() AND m.status='active')
 );
@@ -201,6 +239,7 @@ CREATE POLICY sharing_manage_org ON core.sharing_grants FOR ALL USING(core.has_o
 CREATE POLICY audit_read_org ON core.audit_logs FOR SELECT USING(tenant_id=core.current_tenant_id() AND core.has_org_permission(tenant_id,'audit.read'));
 CREATE POLICY audit_insert_context ON core.audit_logs FOR INSERT WITH CHECK(tenant_id=core.current_tenant_id() AND (actor_user_id=core.current_user_id() OR actor_service IS NOT NULL));
 
+REVOKE ALL ON FUNCTION core.resolve_external_user(text,text,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.create_organization(text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.has_org_permission(uuid,text) FROM PUBLIC;
 COMMIT;
