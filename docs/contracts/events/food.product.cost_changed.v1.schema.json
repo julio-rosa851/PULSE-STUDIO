@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.pulse.studio/events/food.product.cost_changed.v1.schema.json",
+  "title": "Pulse Food Product Cost Changed v1",
+  "description": "Emitted after a product cost change is committed.",
+  "allOf": [
+    {"$ref":"./pulse-event-envelope.schema.json"},
+    {
+      "type":"object",
+      "properties": {
+        "type":{"const":"com.pulse.food.product.cost_changed.v1"},
+        "source":{"const":"urn:pulse:food"},
+        "producer":{"const":"pulse-food"},
+        "subject":{"type":"string","pattern":"^products/[a-f0-9-]+$"},
+        "data":{
+          "type":"object",
+          "required":["productId","currency","previousUnitCost","currentUnitCost","changedAt"],
+          "properties":{
+            "productId":{"type":"string","format":"uuid"},
+            "currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+            "previousUnitCost":{"type":["number","null"],"minimum":0},
+            "currentUnitCost":{"type":"number","minimum":0},
+            "changedAt":{"type":"string","format":"date-time"}
+          },
+          "additionalProperties":false
+        }
+      }
+    }
+  ]
+}
