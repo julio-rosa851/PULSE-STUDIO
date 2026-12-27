@@ -1,2 +1,34 @@
-node_modules
-.next
+# Dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vercel/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+secrets/
+.firebase/
+.firebaserc.local
+
+# Logs and OS/editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+
+# Local databases and generated files
+*.sqlite
+*.db
+.tmp/
+.temp/
